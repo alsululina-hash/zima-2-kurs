@@ -1,37 +1,411 @@
-import data from './data.json' with { type: 'json' };
-const $ = (s,root=document)=>root.querySelector(s), $$=(s,root=document)=>[...root.querySelectorAll(s)];
-const main=$('#main');
-const saved=key=>{try{return JSON.parse(localStorage.getItem(key)||'{}')}catch{return {}}};
-const progress=saved('synapse-progress');
-let currentView='tracks', query='', activeFilter='Все темы';
-const histTitle=t=>{const s=t.text; const first=s.split('.')[0]; return first.length<76?first:s.slice(0,70)+'…'};
-const anatomyShort=(s)=>s.replace(/^АНАТОМИЯ\s*/,'').replace(/\.$/,'').toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
-const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const qmatches=(text,q)=>!q||text.toLocaleLowerCase('ru').includes(q.toLocaleLowerCase('ru'));
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2400)}
-function updateProgress(){const complete=Object.values(progress).filter(Boolean).length;const pct=Math.round(complete/data.tracks.length*100);$('#progressPercent').textContent=pct+'%';$('#progressBar').style.width=pct+'%';$('#progressLabel').textContent=`Изучено тем: ${complete} из ${data.tracks.length}`}
-function syncCounts(){$('#trackCount').textContent=data.tracks.length;$('#specimenCount').textContent=data.specimens.length;$('#drawingCount').textContent=data.drawings.length;$('#practicalCount').textContent=data.counts.practicalItems}
-function setView(v){currentView=v;query='';$$('[data-view]').forEach(b=>b.classList.toggle('active',b.classList.contains('nav-link')&&b.dataset.view===v));$$('.side-link').forEach(b=>b.classList.toggle('selected',b.dataset.view===v));render()}
-function searchBox(placeholder='Поиск по списку…'){return `<label class="search"><span>⌕</span><input id="catalogSearch" value="${escape(query)}" placeholder="${placeholder}" aria-label="${placeholder}"></label>`}
-function hero(eyebrow,title,copy,stats=true){return `<section class="hero"><div class="hero-copy"><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${copy}</p>${stats?`<div class="hero-stats"><div class="stat-chip"><b>${data.tracks.length}</b>параллельных тем</div><div class="stat-chip"><b>${data.counts.anatomyQuestions}</b>вопроса по анатомии</div><div class="stat-chip"><b>${data.specimens.length+100}</b>гистоэлементов</div></div>`:''}</div><div class="hero-art"><div><span>ANAT</span><strong>+</strong><span>HISTO</span></div></div></section>`}
-function sectionHead(title,copy,search=false){return `<div class="section-head"><div><h2>${title}</h2><p>${copy}</p></div>${search?searchBox():''}</div>`}
-function topicQuestions(t){return t.anatomy.filter(q=>qmatches(q.text,query))}
-function qCard(q,section,i,sub='Анатомия'){const key=`q-${section}-${q.number}-${i}`;return `<details class="catalog-card question-card"><summary><span class="id-badge">${escape(section)} · ${q.number}</span><span>${escape(q.text)}</span></summary><div class="catalog-detail"><p><b>${sub} · вопрос кафедры</b></p><div class="study-block"><h4>Теория</h4><p class="placeholder-label">Место для теории из ваших материалов.</p></div><div class="study-block" style="margin-top:8px"><h4>Тесты</h4><p class="placeholder-label">Место для тестовых вопросов и ответов.</p></div><div class="study-block" style="margin-top:8px"><h4>Изображение и подписи</h4><div class="upload-target" data-upload="${key}"></div></div></div></details>`}
-function histCard(h){return `<details class="catalog-card question-card"><summary><span class="id-badge">Гистология · ${h.number}</span><span>${escape(h.text)}</span></summary><div class="catalog-detail"><div class="study-block"><h4>Теория</h4><p class="placeholder-label">Место для теории из ваших материалов.</p></div><div class="study-block" style="margin-top:8px"><h4>Тесты</h4><p class="placeholder-label">Место для вопросов для самопроверки.</p></div><div class="upload-target" data-upload="hist-${h.number}"></div></div></details>`}
-function relatedSpecimens(t){return t.specimens.map(x=>`<details class="catalog-card"><summary><span class="id-badge">Препарат ${x.number}</span><span>${escape(x.title)}</span><span class="pill">№ ${escape(x.atlas)}</span></summary><div class="catalog-detail"><p>Экзаменационный препарат по гистологии. Номер/страница в кафедральном списке: <b>${escape(x.atlas)}</b>.</p><div class="study-block"><h4>Теория к препарату</h4><p class="placeholder-label">Место для описания тканей, клеток и диагностических признаков.</p></div><div class="upload-target" data-upload="specimen-${x.number}"></div></div></details>`).join('')}
-function getDrawingIds(t){return ({2:[1],3:[1],4:[9,10,11,12,14,15,16],5:[1,3,24],6:[2,6,7],7:[24],8:[1,3],9:[2,6,7],10:[25,26,27,28,29,30,31,34],11:[25,26,27,28,29,30,31,34],12:[31,32,33],13:[23,24],15:[14,15,16,17],17:[9],18:[10,11,12,13],21:[18,19],22:[11,12,13],24:[18,19],25:[20,21,22],26:[9]})[t.number]||[]}
-function getElectronIds(t){const ranges={1:[1,13],2:[13,14],3:[16,25],4:[22,30],5:[31,33],6:[34,39],7:[40,45],8:[40,46],9:[47,54],10:[55,57],11:[57,60],12:[60,64],13:[65,70],14:[68,72],15:[71,78],16:[72,75],17:[74,76],18:[75,78],19:[76,79],20:[80,80],21:[81,83],22:[84,93],23:[84,87],24:[88,93],25:[13,14],26:[94,100],27:[94,100]};const [a,b]=ranges[t.number]||[1,100];return Array.from({length:b-a+1},(_,i)=>i+a)}
-function electronCards(t){return getElectronIds(t).map(id=>`<details class="catalog-card"><summary><span class="id-badge">ЭМ ${id}</span><span>Электронограмма · номер кафедрального списка</span></summary><div class="catalog-detail"><div class="study-block"><h4>Теория и ориентиры распознавания</h4><p class="placeholder-label">Место для теории и ключевых ультраструктурных признаков.</p></div><div class="upload-target" data-upload="em-${id}"></div></div></details>`).join('')}
-function trackCard(t){const h=data.histologyTopics.find(x=>x.number===t.number);const anatomy=t.anatomy;const checked=!!progress[t.number];return `<article class="track-card" data-track="${t.number}"><button class="track-head" aria-expanded="false"><span class="track-num">${String(t.number).padStart(2,'0')}</span><span class="track-info"><strong>${escape(t.title)}</strong><small>${anatomy.length?`${anatomy.length} связанных вопросов анатомии`:'Анатомическая часть темы будет уточнена'} · экзаменационный блок гистологии № ${t.number}</small></span><span class="track-meta"><span class="pill">Теория</span><span class="pill green">Тесты</span><span class="pill gold">Изображения</span></span><span class="chevron">⌄</span></button><div class="track-body"><div class="paired-grid"><section class="subject-box"><h3><i></i>АНАТОМИЯ</h3><div class="topic-question-list">${anatomy.length?anatomy.slice(0,8).map((q,i)=>qCard(q,'Связанный вопрос',i)).join('')+(anatomy.length>8?`<div class="small-note">Показаны первые 8 связей; остальные вопросы доступны в банке экзаменационных вопросов.</div>`:''):`<div class="empty-state">Тема будет сопоставлена с анатомическим разделом в следующем проходе.</div>`}</div></section><section class="subject-box hist"><h3><i></i>ГИСТОЛОГИЯ</h3>${histCard(h)}</section></div><div class="study-sections"><details class="study-block"><summary><h4>Теория</h4><span>＋</span></summary><p class="placeholder-label">Место для теории из присылаемых вами материалов.</p></details><details class="study-block"><summary><h4>Тесты и самопроверка</h4><span>＋</span></summary><p class="placeholder-label">Место для тестовых вопросов, вариантов ответа и объяснений.</p></details><details class="study-block"><summary><h4>Гистологические препараты · ${t.specimens.length}</h4><span>＋</span></summary><div class="topic-question-list">${relatedSpecimens(t)||'<p class="placeholder-label">Препараты добавим из кафедрального списка и ваших фото.</p>'}</div></details><details class="study-block"><summary><h4>Электронограммы · ${getElectronIds(t).length}</h4><span>＋</span></summary><div class="topic-question-list">${electronCards(t)}</div></details><details class="study-block"><summary><h4>Обязательные рисунки · ${getDrawingIds(t).length}</h4><span>＋</span></summary><div class="topic-question-list">${data.drawings.filter(x=>getDrawingIds(t).includes(x.number)).map(x=>`<details class="catalog-card"><summary><span class="id-badge">Рисунок ${x.number}</span><span>${escape(x.title)}</span></summary><div class="catalog-detail"><p class="placeholder-label">Место для теоретического разбора и подписей.</p><div class="upload-target" data-upload="drawing-${x.number}"></div></div></details>`).join('')||'<p class="placeholder-label">Связанные схемы пока не выделены.</p>'}</div></details></div><div class="topic-actions"><label class="check-label"><input type="checkbox" class="topic-done" data-id="${t.number}" ${checked?'checked':''}>Тема изучена</label><button class="add-link" data-jump="drawings">Открыть обязательные рисунки →</button></div></div></article>`}
-function renderTracks(){const all=data.tracks.filter(t=>qmatches(t.title+' '+t.histology.text+' '+t.anatomy.map(q=>q.text).join(' '),query));const list=activeFilter==='Все темы'?all:all.filter(t=>{const f=activeFilter.toLowerCase();return t.title.toLowerCase().includes(f)||t.histology.text.toLowerCase().includes(f)});main.innerHTML=`${hero('ЕДИНЫЙ ЭКЗАМЕНАЦИОННЫЙ КУРС','Анатомия <span style="color:#9b96ff">+</span> гистология','Связанные темы идут рядом: от вопроса по строению органа — к его ткани, препарату и электронограмме. Теория и тесты будут заполняться вашими материалами.')}${sectionHead('План подготовки','27 тем по программе кафедры. Откройте тему, чтобы перейти к вопросам и учебным блокам.',true)}<div class="filters"><button class="filter-chip ${activeFilter==='Все темы'?'on':''}" data-filter="Все темы">Все темы · ${data.tracks.length}</button><button class="filter-chip ${activeFilter==='Система'?'on':''}" data-filter="Система">Органы и системы</button><button class="filter-chip ${activeFilter==='Ткани'?'on':''}" data-filter="Ткани">Ткани и клетки</button><button class="filter-chip ${activeFilter==='Эмбриональное'?'on':''}" data-filter="Эмбриональное">Эмбриология</button></div><div class="track-list">${list.map(trackCard).join('')||'<div class="empty-results">По этому запросу ничего не найдено.</div>'}</div><p class="footer-note">Экзаменационные формулировки перенесены из кафедральных документов. Места для теории, тестов и фотографий пока оставлены пустыми до получения ваших учебных материалов.</p>`;bindCommon();$$('.track-head').forEach(b=>b.addEventListener('click',()=>{const c=b.closest('.track-card');c.classList.toggle('open');b.setAttribute('aria-expanded',c.classList.contains('open'))}));$$('[data-filter]').forEach(b=>b.onclick=()=>{activeFilter=b.dataset.filter;renderTracks()});$$('.topic-done').forEach(c=>c.onchange=()=>{progress[c.dataset.id]=c.checked;localStorage.setItem('synapse-progress',JSON.stringify(progress));updateProgress()});$$('[data-jump]').forEach(b=>b.onclick=()=>setView(b.dataset.jump));bindUploads()}
-function renderQuestions(){const anat=data.anatomySections.map(s=>`<details class="catalog-card"><summary><span class="id-badge">${s.items.length}</span><span>${escape(anatomyShort(s.title))} · анатомия</span></summary><div class="catalog-detail"><div class="catalog-list">${s.items.filter(q=>qmatches(q.text,query)).map((q,i)=>qCard(q,s.title,i)).join('')||'<div class="empty-results">Совпадений нет.</div>'}</div></div></details>`).join('');const hist=data.histologyTopics.filter(t=>qmatches(t.text,query)).map((t,i)=>qCard(t,t.number,i,'Гистология')).join('');main.innerHTML=`${hero('ВОПРОСЫ К ЭКЗАМЕНУ','Банк вопросов','Кафедральные вопросы по анатомии и гистологии сохранены целиком. Откройте вопрос: внутри оставлено место для конспекта, тестов и изображений.',false)}${sectionHead('Вопросы по анатомии','12 кафедральных разделов · все формулировки перенесены из экзаменационного перечня.',true)}<div class="catalog-list">${anat}</div><div class="section-head"><div><h2>Вопросы по гистологии</h2><p>27 экзаменационных тем лечебного факультета.</p></div></div><div class="catalog-list">${hist}</div><p class="footer-note">Каждый вопрос содержит раскрываемое поле для теории и тестов. Содержимое будет добавлено по вашим материалам.</p>`;bindCommon();bindUploads()}
-function uploadMarkup(id){const u=saved('synapse-uploads')[id]||{};return `<div class="upload-box"><div class="upload-row"><label class="upload-btn">＋ Добавить фото<input class="file-input" data-id="${id}" type="file" accept="image/*" hidden></label><input type="text" class="caption-input" data-id="${id}" value="${escape(u.caption||'')}" placeholder="Подписи к структурам / заметки"></div>${u.image?`<img class="uploaded-preview" src="${u.image}" alt="Загруженное учебное изображение">`:''}<div class="upload-hint">Изображение и подпись сохраняются только в этом браузере.</div></div>`}
-function bindUploads(){const uploads=saved('synapse-uploads');$$('.upload-target').forEach(el=>{const id=el.dataset.upload;el.innerHTML=uploadMarkup(id)});$$('.file-input').forEach(input=>input.onchange=()=>{const file=input.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');const scale=Math.min(1,1200/img.width,1200/img.height);canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);uploads[input.dataset.id]={...(uploads[input.dataset.id]||{}),image:canvas.toDataURL('image/jpeg',.78)};try{localStorage.setItem('synapse-uploads',JSON.stringify(uploads));toast('Фото добавлено')}catch{toast('Фото слишком большое для локального хранилища')}render()} ;img.src=reader.result};reader.readAsDataURL(file)});$$('.caption-input').forEach(i=>i.onchange=()=>{uploads[i.dataset.id]={...(uploads[i.dataset.id]||{}),caption:i.value};localStorage.setItem('synapse-uploads',JSON.stringify(uploads));toast('Подпись сохранена')})}
-function renderSpecimens(){main.innerHTML=`${hero('КАТАЛОГ КАФЕДРЫ','Гистологические препараты','Все экзаменационные препараты с кафедральной нумерацией и местом для фотографии, распознавания и подписей.',false)}${sectionHead('Препараты','59 позиций лечебного факультета · номер атласа сохранён.',true)}<div class="catalog-list">${data.specimens.filter(x=>qmatches(x.number+' '+x.title+' '+x.atlas,query)).map(x=>`<details class="catalog-card"><summary><span class="id-badge">${String(x.number).padStart(2,'0')}</span><span>${escape(x.title)}</span><span class="pill">№ ${escape(x.atlas)}</span></summary><div class="catalog-detail"><p><b>Экзаменационный препарат № ${x.number}</b>. Номер страницы/препарата из кафедрального перечня: ${escape(x.atlas)}.</p><div class="study-block"><h4>Теория и диагностические признаки</h4><p class="placeholder-label">Место для краткого разбора, метода окраски, тканей и клеток.</p></div><div class="study-block" style="margin-top:8px"><h4>Тесты</h4><p class="placeholder-label">Место для вопросов для самопроверки.</p></div><div class="upload-target" data-upload="specimen-${x.number}"></div></div></details>`).join('')||'<div class="empty-results">Совпадений нет.</div>'}</div>`;bindCommon();bindUploads()}
-function renderElectronograms(){const ids=Array.from({length:100},(_,i)=>i+1).filter(id=>qmatches(`${id} электронограмма`,query));main.innerHTML=`${hero('УЛЬТРАСТРУКТУРНЫЙ КАТАЛОГ','Электронограммы','Кафедральная нумерация электронограмм от 1 до 100. Для каждого номера оставлены место под изображение, описание и признаки распознавания.',false)}${sectionHead('Электронограммы','100 пронумерованных карточек; экзаменационные номера отмечены в исходном списке кафедры.',true)}<div class="callout">Номера и ссылки на иллюстрации перенесены из списка кафедры. Фотографии электронограмм добавим из ваших материалов.</div><div class="catalog-list">${ids.map(id=>{const pg=data.electronPages.find(p=>p.numbers.includes(id));return `<details class="catalog-card"><summary><span class="id-badge">ЭМ ${String(id).padStart(3,'0')}</span><span>Электронограмма № ${id}</span><span class="pill">${pg?`список, стр. ${pg.page}`:'кафедральный номер'}</span></summary><div class="catalog-detail"><p>Экзаменационная нумерация сохранена. В карточку можно добавить соответствующее изображение и подписи.</p><div class="study-block"><h4>Теория и ориентиры распознавания</h4><p class="placeholder-label">Место для описания ультраструктуры и диагностических деталей.</p></div><div class="upload-target" data-upload="em-${id}"></div><details class="catalog-card" style="margin-top:10px"><summary>Фрагмент исходного перечня</summary><p class="catalog-detail">${pg?escape(pg.text):'Исходный список не содержит отдельной страницы для этого номера.'}</p></details></div></details>`}).join('')}</div>`;bindCommon();bindUploads()}
-function renderDrawingsContent(){const groups={};data.drawings.filter(x=>qmatches(x.title+' '+x.section+' '+x.number,query)).forEach(x=>(groups[x.section]??=[]).push(x));let html='';for(const [name,items]of Object.entries(groups))html+=`<section class="catalog-group"><h3>${escape(name)}</h3><div class="catalog-list">${items.map(x=>`<details class="catalog-card"><summary><span class="id-badge">${String(x.number).padStart(2,'0')}</span><span>${escape(x.title)}</span></summary><div class="catalog-detail"><div class="study-block"><h4>Теория и подписи</h4><p class="placeholder-label">Место для разбора схемы и обозначений.</p></div><div class="upload-target" data-upload="drawing-${x.number}"></div></div></details>`).join('')}</div></section>`;main.innerHTML=`${hero('ОБЯЗАТЕЛЬНЫЙ МИНИМУМ','Анатомические рисунки','Обязательные схемы по разделам кафедры. Откройте карточку, чтобы добавить свой рисунок, подписи и теоретическую основу.',false)}${sectionHead('Список рисунков','35 схем, перенесённых из документа кафедры.',true)}${html||'<div class="empty-results">Совпадений нет.</div>'}`;bindCommon();bindUploads()}
-function renderPractical(){const groups=data.practical.map(g=>({...g,items:g.items.filter(i=>qmatches(g.section+' '+i,query))})).filter(g=>g.items.length);const state=saved('synapse-practical');let html='';groups.forEach(g=>{const all=data.practical.find(x=>x.section===g.section)?.items||[];const start=Math.max(0,all.indexOf(g.items[0]));html+=`<section class="catalog-group"><h3>${escape(g.section)} <span class="small-note">· ${g.items.length} объектов</span></h3><div class="checklist">${g.items.map((item,i)=>{const id=`pr-${g.section}-${start+i}`;return `<details class="catalog-card practical-card"><summary><span class="id-badge">${String(start+i+1).padStart(3,'0')}</span><span>${escape(item)}</span></summary><div class="catalog-detail"><label class="check-label"><input type="checkbox" class="practical-done" data-id="${escape(id)}" ${state[id]?'checked':''}>Отметить как выученное</label><div class="study-block" style="margin-top:9px"><h4>Теория / ориентиры на препарате</h4><p class="placeholder-label">Место для краткого описания и заметок.</p></div></div></details>`}).join('')}</div></section>`});main.innerHTML=`${hero('ПРАКТИЧЕСКИЙ ЭКЗАМЕН','Анатомические объекты','Перечень структур, которые нужно находить и показывать на трупе или отдельных препаратах. Нумерация карточек помогает отмечать пройденное.',false)}${sectionHead('Практический перечень',`${data.counts.practicalItems} объектов в кафедральном документе.`,true)}<div class="callout">Для каждого объекта можно открыть карточку и отметить его как выученный. Поиск работает по названию и разделу.</div>${html||'<div class="empty-results">Совпадений нет.</div>'}`;bindCommon();$$('.practical-done').forEach(c=>c.onchange=()=>{state[c.dataset.id]=c.checked;localStorage.setItem('synapse-practical',JSON.stringify(state))})}
-function renderMaterials(){const sources=['Вопросы к экзамену по анатомии — лечебный факультет','Экзаменационные вопросы по гистологии — ЛД-2','Экзаменационные препараты по гистологии — ЛД','Список электронограмм','Список обязательных рисунков по анатомии','Перечень практических объектов — лечебный факультет'];main.innerHTML=`${hero('БИБЛИОТЕКА КУРСА','Материалы и теория','Сейчас здесь собран экзаменационный каркас по кафедральным документам. Теорию будем добавлять из ваших лекций и пособий.',false)}${sectionHead('Что уже внесено','Шесть важных документов учтены в структуре сайта.') }<div class="catalog-list">${sources.map((s,i)=>`<details class="catalog-card"><summary><span class="id-badge">0${i+1}</span><span>${s}</span><span class="pill green">включён</span></summary><div class="catalog-detail">Кафедральные темы и нумерация учтены в разделах программы, вопросов и каталогов.</div></details>`).join('')}</div><div class="panel"><h2 class="panel-title">Место для учебных материалов</h2><div class="empty-state">Добавим теорию после получения ваших файлов. Тексты будут связаны с темой, экзаменационным вопросом, препаратом или рисунком.</div></div><p class="footer-note">Изображения, добавленные через карточки, хранятся в локальном браузере устройства. Чтобы добавить учебные материалы для всех пользователей сайта, их нужно будет поместить в репозиторий.</p>`;bindCommon()}
-function bindCommon(){const box=$('#catalogSearch');if(box)box.oninput=()=>{query=box.value;const pos=box.selectionStart;render();const next=$('#catalogSearch');if(next){next.focus();next.setSelectionRange(pos,pos)}};$$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view))}
-function render(){if(currentView==='tracks')renderTracks();else if(currentView==='questions')renderQuestions();else if(currentView==='specimens')renderSpecimens();else if(currentView==='electronograms')renderElectronograms();else if(currentView==='drawings')renderDrawingsContent();else if(currentView==='practical')renderPractical();else renderMaterials();updateProgress()}
-syncCounts();updateProgress();render();
+'use strict';
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mem = {};
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch { } return k in mem ? mem[k] : d; },
+    set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+    del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch { } }
+  };
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+  let toastT;
+  const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); };
+
+  const TABS = [
+    ['topics', 'Параллельные темы', ''], ['anatomy', 'Вопросы: анатомия', 't-a'], ['histology', 'Вопросы: гистология', 't-h'],
+    ['specimens', 'Препараты', 't-h'], ['electrons', 'Электронограммы', 't-h'], ['drawings', 'Рисунки', 't-a'], ['practical', 'Практика', 't-a']
+  ];
+  let D, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
+  const items = {};      // id -> item
+  const unitOf = {};     // id -> unit
+  const blockOf = {};    // unit id -> block
+  const units = [];      // flat list
+  const ui = { sec: 0, q: '', exam: false, blk: 'all', hideKnown: false };
+
+  /* ---------- text helpers ---------- */
+  const caps = s => s === s.toUpperCase() && /[А-ЯЁA-Z]/.test(s);
+  const sentCase = s => { s = s.trim().replace(/[.:]+$/, ''); return caps(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s; };
+  const SENT = /(?<=[A-Za-zА-Яа-яЁё0-9)»]{2}[.;])\s+(?=[А-ЯЁA-Z«(0-9])/;
+  function splitTop(s) {
+    const out = []; let depth = 0, cur = '';
+    for (const ch of s) {
+      if ('(«['.includes(ch)) depth++; if (')»]'.includes(ch)) depth = Math.max(0, depth - 1);
+      if ((ch === ',' || ch === ';') && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; } else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  function sentenceHtml(s) {
+    s = s.trim();
+    const m = s.match(/^([^:]{2,80}):\s*(.+)$/);
+    if (m) {
+      const list = splitTop(m[2].replace(/\.$/, ''));
+      return `<div class="pt"><b>${esc(sentCase(m[1]))}</b><div class="chips">${list.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div></div>`;
+    }
+    return `<div class="pt">${esc(s.replace(/\.$/, ''))}</div>`;
+  }
+  function parts(text) {
+    const sents = text.trim().split(SENT).map(s => s.trim()).filter(Boolean);
+    let head = '', rest = [];
+    if (caps(sents[0].replace(/[:.]$/, '').split(':')[0]) && sents[0].includes(':') === false) {
+      const hp = []; let i = 0;
+      while (i < sents.length && caps(sents[i].replace(/[.]+$/, '')) && !sents[i].includes(':')) hp.push(sentCase(sents[i++]));
+      head = hp.join(' · '); rest = sents.slice(i);
+    } else {
+      const first = sents[0], idx = first.indexOf(':');
+      if (idx > 0 && idx < 90) { head = sentCase(first.slice(0, idx)); rest = [first.slice(idx + 1).trim(), ...sents.slice(1)]; }
+      else { head = sentCase(first); rest = sents.slice(1); }
+    }
+    const body = rest.filter(Boolean).map((s, i) => {
+      if (i === 0 && !/:/.test(s) && splitTop(s).length >= 3 && s.length < 260) {
+        return `<div class="pt"><div class="chips">${splitTop(s.replace(/\.$/, '')).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div></div>`;
+      }
+      return sentenceHtml(s);
+    }).join('');
+    return { head, body };
+  }
+
+  /* ---------- data ---------- */
+  function index() {
+    D.anatomy.forEach(sec => sec.items.forEach(q => { q.kind = 'q'; q.sec = sec; items[q.id] = q; }));
+    D.histology.forEach(h => { h.kind = 'h'; items[h.id] = h; });
+    D.specimens.forEach(s => { s.kind = 's'; items[s.id] = s; });
+    D.drawings.forEach(d => { d.kind = 'd'; items[d.id] = d; });
+    D.electrons.forEach(e => { e.kind = 'e'; e.id = 'e' + e.number; items[e.id] = e; });
+    D.practical.forEach(p => p.items.forEach(x => { x.kind = 'p'; x.sec = p; items[x.id] = x; }));
+    D.blocks.forEach(b => b.units.forEach(u => {
+      units.push(u); blockOf[u.id] = b; u.block = b;
+      [...u.anat, ...u.hist, ...u.draw, ...u.spec, ...u.em.map(n => 'e' + n), ...u.prac].forEach(id => { unitOf[id] = u; });
+    }));
+  }
+  const uTitle = id => unitOf[id]?.title || '';
+  const unitLink = id => unitOf[id] ? `<a href="#u-${unitOf[id].id}">${esc(unitOf[id].title)}</a>` : '';
+
+  /* ---------- small components ---------- */
+  const knowBtn = id => `<button class="know" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">Знаю</button>`;
+  function slot(key, label, opts = {}) {
+    const img = LS.get('syn2-img-' + key, null), note = LS.get('syn2-note-' + key, '');
+    return `<div class="slot" data-slot="${esc(key)}" data-label="${esc(label)}" data-notes="${opts.notes ? 1 : 0}">
+      <div class="lbl"><span>${esc(label)}</span><span><label class="up">＋ ${img ? 'Заменить' : 'Добавить'} картинку<input type="file" accept="image/*" data-act="img"></label>${img ? ' <button class="del" data-act="delimg">Убрать</button>' : ''}</span></div>
+      ${img ? `<img src="${img}" alt="${esc(label)}">` : ''}
+      ${opts.notes ? `<textarea data-note="${esc(key)}" placeholder="${esc(opts.ph || 'Здесь будет ваша теория и конспект')}" aria-label="${esc(label)}">${esc(note)}</textarea>` : ''}
+    </div>`;
+  }
+  const qCard = (q, o = {}) => {
+    const p = parts(q.text), cls = q.kind === 'h' ? 'h' : 'a';
+    const label = q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`;
+    return `<article class="card q ${cls}"><div class="meta"><span>${label}</span>${knowBtn(q.id)}</div>
+      <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}</article>`;
+  };
+  const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
+      <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
+  const emCard = (e, o = {}) => `<article class="card"><div class="row2"><div class="num h">${e.number}</div><div style="min-width:0;flex:1">
+      <div class="big">${esc(e.title)}</div>
+      <div style="margin-top:4px">${e.exam ? '<span class="badge">экзаменационная</span>' : '<span class="badge mute">не экзаменационная</span>'}${e.faculty ? ` <span class="badge mute">${esc(e.faculty)}</span>` : ''}</div>
+      ${o.link ? `<div class="sub">Тема: ${unitLink(e.id)}</div>` : ''}</div>${knowBtn(e.id)}</div>
+      ${e.source ? `<details class="src"><summary>Источник</summary>${esc(e.source)}</details>` : ''}${slot('e' + e.number, 'Электронограмма')}</article>`;
+  const drawCard = (d, o = {}) => `<article class="card"><div class="row2"><div class="num a">${d.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(d.title)}</div>
+      ${o.link ? `<div class="sub">Тема: ${unitLink(d.id)}</div>` : ''}</div>${knowBtn(d.id)}</div>${slot('d' + d.n, 'Обязательный рисунок')}</article>`;
+  const pChips = (ids) => ids.map(id => `<button class="pchip" data-act="know" data-id="${id}" aria-pressed="${!!known[id]}">${esc(items[id].text)}</button>`).join('');
+  function pGroups(ids, openAll) {
+    const by = {}; ids.forEach(id => (by[items[id].sec.section] ??= []).push(id));
+    return Object.entries(by).map(([name, arr]) => {
+      const k = arr.filter(i => known[i]).length;
+      return `<details class="pgroup" ${openAll || arr.length <= 40 ? 'open' : ''}><summary><span>${esc(name)}</span><small>${k} / ${arr.length}</small></summary><div class="chips">${pChips(arr)}</div></details>`;
+    }).join('');
+  }
+
+  /* ---------- views ---------- */
+  const doneCount = b => b.units.filter(u => done[u.id]).length;
+  function tree(cur) {
+    return `<nav class="tree" aria-label="Темы">${D.blocks.map(b => `<details class="tb" ${b === blockOf[cur] || !cur ? 'open' : ''}><summary>${esc(b.title)}<span class="cnt">${doneCount(b)}/${b.units.length}</span></summary>
+      ${b.units.map(u => `<a class="ul ${done[u.id] ? 'done' : ''}" href="#u-${u.id}" ${u.id === cur ? 'aria-current="page"' : ''}><span class="dot">${done[u.id] ? '✓' : ''}</span><span>${esc(u.title)}</span></a>`).join('')}</details>`).join('')}</nav>`;
+  }
+  function viewTopics() {
+    const total = units.length, dn = units.filter(u => done[u.id]).length;
+    return `<div class="page-head"><div><h1>Параллельные темы</h1><p>Всё по одной теме в одном месте: слева анатомия, справа гистология. Идите по системам организма сверху вниз.</p></div>
+      <div style="min-width:200px"><div class="sub">Изучено тем: <b>${dn}</b> из ${total}</div><div class="progress"><i style="width:${Math.round(dn / total * 100)}%"></i></div></div></div>
+      ${D.blocks.map(b => `<section class="home-block"><h2>${esc(b.title)}</h2><div class="home-grid">${b.units.map(u => `<a class="home-unit ${done[u.id] ? 'done' : ''}" href="#u-${u.id}"><b>${done[u.id] ? '✓ ' : ''}${esc(u.title)}</b>
+        <span>${[u.anat.length && `вопросов анатомии: ${u.anat.length}`, u.hist.length && `гистология: ${u.hist.length}`, u.spec.length && `препаратов: ${u.spec.length}`, u.em.length && `ЭМ: ${u.em.length}`, u.draw.length && `рисунков: ${u.draw.length}`, u.prac.length && `структур: ${u.prac.length}`].filter(Boolean).join(' · ')}</span></a>`).join('')}</div></section>`).join('')}`;
+  }
+  function viewUnit(u) {
+    const b = blockOf[u.id], i = units.indexOf(u), prev = units[i - 1], next = units[i + 1];
+    const qs = u.anat.map(id => items[id]), hs = u.hist.map(id => items[id]);
+    const none = t => `<div class="empty">${t}</div>`;
+    return `<div class="topics in-unit">${tree(u.id)}<div>
+      <a class="btn back" href="#topics">← Все темы</a>
+      <header class="unit-head"><div><div class="crumb">${esc(b.title)}</div><h1>${esc(u.title)}</h1></div>
+        <div class="unit-actions"><button class="btn" data-act="done" data-id="${u.id}" aria-pressed="${!!done[u.id]}">${done[u.id] ? '✓ Тема изучена' : 'Отметить изученной'}</button>
+        <button class="btn primary" data-act="unitquiz" data-id="${u.id}">Проверить себя по теме</button></div></header>
+      <div class="cols">
+        <section class="col a"><div class="col-title">Анатомия</div>
+          <div class="sec-title">Экзаменационные вопросы <small>${qs.length}</small></div>
+          ${qs.length ? qs.map(q => qCard(q)).join('') : none('По этой теме вопросов анатомии нет.')}
+          <div class="card"><div class="sec-title">Теория по анатомии</div>${slot('u-' + u.id + '-a', 'Ваш конспект и картинки', { notes: true })}</div>
+          <div class="sec-title">Обязательные рисунки <small>${u.draw.length}</small></div>
+          ${u.draw.length ? u.draw.map(id => drawCard(items[id])).join('') : none('Для этой темы обязательных рисунков нет.')}
+          <div class="sec-title">Практический перечень <small>${u.prac.length}</small></div>
+          ${u.prac.length ? pGroups(u.prac) : none('Для этой темы в практическом перечне ничего нет.')}
+        </section>
+        <section class="col h"><div class="col-title">Гистология</div>
+          <div class="sec-title">Экзаменационные вопросы <small>${hs.length}</small></div>
+          ${hs.length ? hs.map(q => qCard(q)).join('') : none('Отдельного вопроса по гистологии в этой теме нет.')}
+          <div class="card"><div class="sec-title">Теория по гистологии</div>${slot('u-' + u.id + '-h', 'Ваш конспект и картинки', { notes: true })}</div>
+          <div class="sec-title">Гистологические препараты <small>${u.spec.length}</small></div>
+          ${u.spec.length ? u.spec.map(id => specCard(items[id])).join('') : none('Препаратов по этой теме нет.')}
+          <div class="sec-title">Электронограммы <small>${u.em.length}</small></div>
+          ${u.em.length ? u.em.map(n => emCard(items['e' + n])).join('') : none('Электронограмм по этой теме нет.')}
+        </section></div>
+      <div class="q-actions" style="margin-top:24px;justify-content:space-between">
+        ${prev ? `<a class="btn" href="#u-${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="btn" href="#u-${next.id}">${esc(next.title)} →</a>` : ''}</div>
+    </div></div>`;
+  }
+  const head = (t, p, quizBtn) => `<div class="page-head"><div><h1>${t}</h1><p>${p}</p></div>${quizBtn ? `<button class="btn ${quizBtn[1]}" data-act="tabquiz" data-id="${quizBtn[0]}">Пройти тест</button>` : ''}</div>`;
+  const searchBox = ph => `<input class="search" type="search" id="q" placeholder="${ph}" value="${esc(ui.q)}" aria-label="Поиск">`;
+  const match = (s) => !ui.q || s.toLowerCase().includes(ui.q.toLowerCase());
+
+  function viewAnatomy() {
+    const secs = D.anatomy;
+    const list = ui.q ? secs.flatMap(s => s.items).filter(q => match(q.text)) : (ui.sec === -1 ? secs.flatMap(s => s.items) : secs[ui.sec].items);
+    return head('Экзаменационные вопросы: анатомия', `Всего ${secs.reduce((a, s) => a + s.items.length, 0)} вопросов. Каждый вопрос разбит на пункты плана ответа.`, ['anatomy', 'a']) +
+      `<div class="filters">${secs.map((s, i) => `<button class="fchip" data-act="sec" data-v="${i}" aria-pressed="${ui.sec === i && !ui.q}">${esc(s.title)} · ${s.items.length}</button>`).join('')}<button class="fchip" data-act="sec" data-v="-1" aria-pressed="${ui.sec === -1 && !ui.q}">Все</button>${searchBox('Поиск по вопросам')}</div>
+      <div class="grid" id="list">${list.map(q => qCard(q, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+  }
+  function viewHistology() {
+    const list = D.histology.filter(h => match(h.text));
+    return head('Экзаменационные вопросы: гистология', `${D.histology.length} тем. Под каждой указано, в какой параллельной теме она разобрана.`, ['histology', 'h']) +
+      `<div class="filters">${searchBox('Поиск по темам')}</div><div class="grid" id="list">${list.map(h => qCard(h, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+  }
+  const blockChips = () => `<button class="fchip" data-act="blk" data-v="all" aria-pressed="${ui.blk === 'all'}">Все системы</button>` +
+    D.blocks.map(b => `<button class="fchip" data-act="blk" data-v="${b.id}" aria-pressed="${ui.blk === b.id}">${esc(b.short)}</button>`).join('');
+  const inBlk = id => ui.blk === 'all' || unitOf[id]?.block.id === ui.blk;
+  function viewSpecimens() {
+    const list = D.specimens.filter(s => inBlk(s.id) && match(s.n + ' ' + s.title + ' ' + s.atlas));
+    return head('Гистологические препараты', `${D.specimens.length} препаратов. Номер, название и страница в атласе. Для каждого есть место под фото.`, ['specimens', 'h']) +
+      `<div class="filters">${blockChips()}${searchBox('Название или номер')}</div><div class="grid" id="list">${list.map(s => specCard(s, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+  }
+  function viewElectrons() {
+    const list = D.electrons.filter(e => (!ui.exam || e.exam) && inBlk(e.id) && match(e.number + ' ' + e.title));
+    return head('Электронограммы', `${D.electrons.length} электронограмм, из них экзаменационных ${D.electrons.filter(e => e.exam).length}.`, ['electrons', 'h']) +
+      `<div class="filters"><button class="fchip" data-act="exam" aria-pressed="${ui.exam}">Только экзаменационные</button>${blockChips()}${searchBox('Название или номер')}</div><div class="grid" id="list">${list.map(e => emCard(e, { link: 1 })).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+  }
+  function viewDrawings() {
+    const list = D.drawings.filter(d => match(d.title + ' ' + d.section));
+    const by = {}; list.forEach(d => (by[d.section] ??= []).push(d));
+    return head('Обязательные рисунки', `${D.drawings.length} схем, которые нужно уметь нарисовать. Под каждой есть место для вашего рисунка.`, ['drawings', 'a']) +
+      `<div class="filters">${searchBox('Поиск по рисункам')}</div>${Object.entries(by).map(([s, arr]) => `<h2 class="group-title">${esc(s)}</h2><div class="grid">${arr.map(d => drawCard(d, { link: 1 })).join('')}</div>`).join('') || '<div class="empty">Ничего не найдено.</div>'}`;
+  }
+  function viewPractical() {
+    const all = D.practical.flatMap(p => p.items).filter(x => match(x.text) && !(ui.hideKnown && known[x.id]));
+    const by = {}; all.forEach(x => (by[x.sec.section] ??= []).push(x.id));
+    const total = D.practical.reduce((a, p) => a + p.items.length, 0), k = Object.keys(known).filter(i => items[i]?.kind === 'p').length;
+    return head('Практический перечень', `${total} структур, которые нужно уметь найти и показать. Нажмите на структуру, когда уверенно её показываете. Выучено: ${k}.`, ['practical', 'a']) +
+      `<div class="filters"><button class="fchip" data-act="hidek" aria-pressed="${ui.hideKnown}">Скрыть выученные</button>${searchBox('Поиск структуры')}</div>
+      <div class="col a" style="gap:12px">${Object.entries(by).map(([name, ids]) => { const kk = ids.filter(i => known[i]).length; return `<details class="pgroup" ${ui.q ? 'open' : ''}><summary><span>${esc(name)}</span><small>${kk} / ${ids.length}</small></summary><div class="chips">${pChips(ids)}</div></details>`; }).join('') || '<div class="empty">Ничего не найдено.</div>'}</div>`;
+  }
+
+  /* ---------- router ---------- */
+  function route() {
+    const h = location.hash.slice(1) || 'topics';
+    const app = $('#app');
+    let html, tab = h;
+    if (h.startsWith('u-')) {
+      const u = units.find(x => 'u-' + x.id === h);
+      if (u) { html = viewUnit(u); tab = 'topics'; } else { html = viewTopics(); tab = 'topics'; }
+    } else if (h === 'topics') html = viewTopics();
+    else if (h === 'anatomy') html = viewAnatomy();
+    else if (h === 'histology') html = viewHistology();
+    else if (h === 'specimens') html = viewSpecimens();
+    else if (h === 'electrons') html = viewElectrons();
+    else if (h === 'drawings') html = viewDrawings();
+    else if (h === 'practical') html = viewPractical();
+    else { html = viewTopics(); tab = 'topics'; }
+    app.innerHTML = html;
+    $('#tabs').innerHTML = TABS.map(t => `<a class="tab ${t[2]}" href="#${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${t[1]}</a>`).join('');
+    const cur = $('.tab[aria-current]'); cur?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (!route.keep) window.scrollTo(0, 0);
+    route.keep = false;
+    const si = $('#q'); if (si && route.focusQ) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); route.focusQ = false; }
+  }
+  const rerender = () => { route.keep = true; const y = window.scrollY; route(); window.scrollTo(0, y); };
+
+  /* ---------- quiz ---------- */
+  const QS = { spec: null, mode: 'cards', count: 10, scope: 'all', run: null };
+  const quizEl = () => $('#quiz');
+  const wrongKey = id => 'syn2-wrong-' + id;
+  const kindLabel = { q: 'Вопрос по анатомии', h: 'Вопрос по гистологии', s: 'Гистологический препарат', e: 'Электронограмма', d: 'Обязательный рисунок', p: 'Практический перечень' };
+  function frontOf(it) {
+    if (it.kind === 'q' || it.kind === 'h') return { big: parts(it.text).head, lab: kindLabel[it.kind] + (it.kind === 'q' ? ' · ' + it.sec.title : ''), hint: 'Вспомните план ответа' };
+    if (it.kind === 's') return { big: it.title, lab: kindLabel.s, hint: 'Вспомните номер страницы атласа и тему' };
+    if (it.kind === 'e') return { big: `Электронограмма № ${it.number}`, lab: kindLabel.e, hint: 'Что на ней изображено?' };
+    if (it.kind === 'd') return { big: it.title, lab: kindLabel.d, hint: 'Нарисуйте по памяти и сверьтесь' };
+    return { big: it.text, lab: kindLabel.p + ' · ' + it.sec.section, hint: 'Покажите на препарате или в атласе' };
+  }
+  function backOf(it) {
+    const t = unitOf[it.id] ? `<div class="sub" style="margin-top:10px">Тема: ${esc(unitOf[it.id].title)}</div>` : '';
+    if (it.kind === 'q' || it.kind === 'h') { const p = parts(it.text); return `<div>${p.body || '<div class="sub">Только название темы.</div>'}</div>${t}`; }
+    if (it.kind === 's') return `<div class="q-big">Атлас, стр. ${esc(it.atlas)}</div>${t}`;
+    if (it.kind === 'e') return `<div class="q-big">${esc(it.title)}</div>${it.exam ? '<span class="badge">экзаменационная</span>' : ''}${t}`;
+    if (it.kind === 'd') return `<div class="sub">${esc(it.section)}</div>${t}`;
+    return `<div class="sub">${esc(it.sec.section)}</div>${t}`;
+  }
+  function mcqOf(it, pool) {
+    const mk = (correct, wrongs, q, lab) => { const w = shuffle([...new Set(wrongs)].filter(x => x && x !== correct)).slice(0, 3); if (w.length < 2) return null; return { q, lab, opts: shuffle([{ t: correct, ok: true }, ...w.map(t => ({ t, ok: false }))]) }; };
+    if (it.kind === 's') return mk('Стр. ' + it.atlas, D.specimens.map(s => 'Стр. ' + s.atlas), `Препарат «${it.title}». На какой странице атласа?`, kindLabel.s);
+    if (it.kind === 'e') return mk(it.title, D.electrons.map(e => e.title), `Что показано на электронограмме № ${it.number}?`, kindLabel.e);
+    const u = unitOf[it.id]; if (!u) return null;
+    const near = u.block.units.map(x => x.title), far = units.map(x => x.title);
+    const f = frontOf(it);
+    return mk(u.title, [...shuffle(near).slice(0, 3), ...shuffle(far).slice(0, 4)], `К какой теме относится: «${f.big}»?`, f.lab);
+  }
+  function quizSetup() {
+    const s = QS.spec, wrong = LS.get(wrongKey(s.id), {}), nw = Object.keys(wrong).filter(i => items[i]).length;
+    const unknown = s.items.filter(i => !known[i.id]).length;
+    const seg = (name, arr) => `<div class="seg">${arr.map(([v, l, dis]) => `<button class="fchip" data-q="${name}" data-v="${v}" aria-pressed="${String(QS[name]) === String(v)}" ${dis ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+    const hasMcq = s.items.some(i => mcqOf(i));
+    quizEl().innerHTML = `<div class="q-wrap setup"><div class="q-top"><h2>Тест: ${esc(s.title)}</h2><button class="btn sm" data-q="close">Закрыть</button></div>
+      <div class="q-card"><h3 style="margin-top:0">Что проверяем</h3>${seg('scope', [['all', `Всё (${s.items.length})`], ['unknown', `Не отмеченные «знаю» (${unknown})`], ['wrong', `Мои ошибки (${nw})`, !nw], ...(s.groups || []).map(g => [g.key, g.label])])}
+      <h3>Формат</h3>${seg('mode', [['cards', 'Карточки: вспомнить и сверить'], ['mcq', 'Выбор ответа', !hasMcq]])}
+      <h3>Сколько вопросов</h3>${seg('count', [[10, '10'], [20, '20'], [50, '50'], [9999, 'Все']])}
+      <div class="q-actions"><button class="btn primary" data-q="start">Начать</button></div></div></div>`;
+  }
+  function pool() {
+    const s = QS.spec; let p = s.items;
+    if (QS.scope === 'unknown') p = p.filter(i => !known[i.id]);
+    else if (QS.scope === 'wrong') { const w = LS.get(wrongKey(s.id), {}); p = p.filter(i => w[i.id]); }
+    else if (QS.scope !== 'all') p = p.filter(i => s.groupOf && s.groupOf(i) === QS.scope);
+    return p;
+  }
+  function quizStart(list) {
+    list = list || shuffle(pool()).slice(0, Number(QS.count));
+    if (!list.length) { toast('В этом выборе нет вопросов'); return; }
+    QS.run = { list, i: 0, ok: 0, bad: [], revealed: false, answered: false, cur: null };
+    quizNext();
+  }
+  function quizNext() {
+    const r = QS.run;
+    if (r.i >= r.list.length) return quizResult();
+    const it = r.list[r.i]; r.revealed = false; r.answered = false;
+    r.cur = QS.mode === 'mcq' ? mcqOf(it) : null;
+    const pct = Math.round(r.i / r.list.length * 100);
+    const top = `<div class="q-top"><h2>${esc(QS.spec.title)} · ${r.i + 1} из ${r.list.length}</h2><button class="btn sm" data-q="close">Закрыть</button></div><div class="progress" style="margin-bottom:14px"><i style="width:${pct}%"></i></div>`;
+    if (r.cur) {
+      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(r.cur.lab)}</div><div class="q-big">${esc(r.cur.q)}</div>
+        <div class="opts">${r.cur.opts.map((o, k) => `<button class="opt" data-q="opt" data-v="${k}"><span class="sub">${k + 1}.</span> ${esc(o.t)}</button>`).join('')}</div><div id="fb"></div></div></div>`;
+    } else {
+      const f = frontOf(it);
+      quizEl().innerHTML = `<div class="q-wrap">${top}<div class="q-card"><div class="q-lab">${esc(f.lab)}</div><div class="q-big">${esc(f.big)}</div><div class="sub">${esc(f.hint)}</div>
+        <div id="back" hidden class="q-back">${backOf(it)}</div>
+        <div class="q-actions" id="acts"><button class="btn primary" data-q="reveal">Показать ответ</button></div></div></div>`;
+    }
+    quizEl().scrollTop = 0;
+  }
+  function record(it, ok) {
+    const r = QS.run, w = LS.get(wrongKey(QS.spec.id), {});
+    if (ok) { r.ok++; delete w[it.id]; } else { r.bad.push(it); w[it.id] = 1; }
+    LS.set(wrongKey(QS.spec.id), w);
+    if (ok && QS.mode === 'cards') { known[it.id] = true; LS.set('syn2-known', known); }
+  }
+  function quizResult() {
+    const r = QS.run, n = r.list.length, pct = Math.round(r.ok / n * 100);
+    quizEl().innerHTML = `<div class="q-wrap"><div class="q-top"><h2>Результат · ${esc(QS.spec.title)}</h2><button class="btn sm" data-q="close">Закрыть</button></div>
+      <div class="q-card"><div class="result-big">${r.ok} из ${n}</div><p class="sub">${pct}% верно${QS.mode === 'cards' ? '. Отмеченные «знаю» сохранены.' : '.'}</p>
+      ${r.bad.length ? `<h3 style="margin-top:16px">Над чем поработать</h3><ol class="wrong-list">${r.bad.map(i => `<li>${esc(frontOf(i).big)}${unitOf[i.id] ? ` <span class="sub">— ${esc(unitOf[i.id].title)}</span>` : ''}</li>`).join('')}</ol>` : '<p><b>Ошибок нет.</b></p>'}
+      <div class="q-actions">${r.bad.length ? '<button class="btn primary" data-q="retry">Повторить ошибки</button>' : ''}<button class="btn" data-q="again">Ещё раз</button><button class="btn" data-q="setup">Настройки</button><button class="btn" data-q="close">Закрыть</button></div></div></div>`;
+  }
+  function openQuiz(spec) {
+    QS.spec = spec; QS.mode = 'cards'; QS.scope = 'all'; QS.count = Math.min(10, 9999);
+    quizEl().hidden = false; document.body.style.overflow = 'hidden'; quizSetup();
+  }
+  const closeQuiz = () => { quizEl().hidden = true; document.body.style.overflow = ''; rerender(); };
+  function tabSpec(id) {
+    const mk = (title, arr, groups, groupOf) => ({ id, title, items: arr, groups, groupOf });
+    if (id === 'anatomy') return mk('Вопросы по анатомии', D.anatomy.flatMap(s => s.items), D.anatomy.map(s => ({ key: 's' + s.id, label: s.title })), i => 's' + i.sec.id);
+    if (id === 'histology') return mk('Вопросы по гистологии', D.histology);
+    if (id === 'specimens') return mk('Гистологические препараты', D.specimens, D.blocks.map(b => ({ key: b.id, label: b.short })), i => unitOf[i.id]?.block.id);
+    if (id === 'electrons') return mk('Электронограммы', D.electrons, [{ key: 'exam', label: 'Только экзаменационные' }, ...D.blocks.map(b => ({ key: b.id, label: b.short }))], i => null);
+    if (id === 'drawings') return mk('Обязательные рисунки', D.drawings, [...new Set(D.drawings.map(d => d.section))].map(s => ({ key: s, label: s })), i => i.section);
+    return mk('Практический перечень', D.practical.flatMap(p => p.items), D.practical.map(p => ({ key: p.id, label: p.section })), i => i.sec.id);
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', e => {
+    const q = e.target.closest('[data-q]');
+    if (q) {
+      const a = q.dataset.q, v = q.dataset.v;
+      if (a === 'close') return closeQuiz();
+      if (a === 'scope' || a === 'mode' || a === 'count') { QS[a] = a === 'count' ? Number(v) : v; return quizSetup(); }
+      if (a === 'start') return quizStart();
+      if (a === 'again') return quizStart();
+      if (a === 'setup') return quizSetup();
+      if (a === 'retry') return quizStart(shuffle(QS.run.bad));
+      if (a === 'reveal') { $('#back').hidden = false; $('#acts').innerHTML = '<button class="btn" data-q="no">Не знаю</button><button class="btn primary" data-q="yes">Знаю</button>'; return; }
+      if (a === 'yes' || a === 'no') { record(QS.run.list[QS.run.i], a === 'yes'); QS.run.i++; return quizNext(); }
+      if (a === 'opt') {
+        const r = QS.run; if (r.answered) return; r.answered = true;
+        const k = Number(v), ok = r.cur.opts[k].ok;
+        $$('.opt').forEach((b, i) => { b.disabled = true; if (r.cur.opts[i].ok) b.classList.add('ok'); else if (i === k) b.classList.add('bad'); });
+        record(r.list[r.i], ok);
+        $('#fb').innerHTML = `<div class="q-actions"><button class="btn primary" data-q="nextq">${r.i + 1 >= r.list.length ? 'Показать результат' : 'Дальше'}</button></div>`;
+        return;
+      }
+      if (a === 'nextq') { QS.run.i++; return quizNext(); }
+    }
+    const t = e.target.closest('[data-act]'); if (!t) return;
+    const act = t.dataset.act, id = t.dataset.id;
+    if (act === 'know') { known[id] = !known[id]; if (!known[id]) delete known[id]; LS.set('syn2-known', known); t.setAttribute('aria-pressed', !!known[id]); const g = t.closest('.pgroup'); if (g) { const ch = $$('.pchip', g); $('small', g).textContent = `${ch.filter(c => known[c.dataset.id]).length} / ${ch.length}`; } return; }
+    if (act === 'done') { done[id] = !done[id]; if (!done[id]) delete done[id]; LS.set('syn2-done', done); return rerender(); }
+    if (act === 'sec') { ui.sec = Number(t.dataset.v); ui.q = ''; return rerender(); }
+    if (act === 'blk') { ui.blk = t.dataset.v; return rerender(); }
+    if (act === 'exam') { ui.exam = !ui.exam; return rerender(); }
+    if (act === 'hidek') { ui.hideKnown = !ui.hideKnown; return rerender(); }
+    if (act === 'tabquiz') { const s = tabSpec(id); if (id === 'electrons') s.groupOf = i => (QS.scope === 'exam' ? (i.exam ? 'exam' : null) : unitOf[i.id]?.block.id); return openQuiz(s); }
+    if (act === 'unitquiz') {
+      const u = units.find(x => x.id === id);
+      const arr = [...u.anat, ...u.hist, ...u.draw, ...u.spec, ...u.em.map(n => 'e' + n), ...u.prac].map(i => items[i]);
+      return openQuiz({ id: 'unit-' + id, title: u.title, items: arr, groups: [], groupOf: null });
+    }
+    if (act === 'delimg') { const s = t.closest('.slot'); LS.del('syn2-img-' + s.dataset.slot); return replaceSlot(s); }
+  });
+  function replaceSlot(s) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = slot(s.dataset.slot, s.dataset.label, { notes: s.dataset.notes === '1' });
+    s.replaceWith(tmp.firstElementChild);
+  }
+  document.addEventListener('change', e => {
+    const f = e.target.closest('input[data-act="img"]'); if (!f || !f.files[0]) return;
+    const s = f.closest('.slot'), reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1100 / img.width, 1100 / img.height), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        if (LS.set('syn2-img-' + s.dataset.slot, c.toDataURL('image/jpeg', .8)) && localStorage.getItem('syn2-img-' + s.dataset.slot)) toast('Картинка добавлена'); else toast('Картинка сохранена только до закрытия страницы: в браузере нет места');
+        replaceSlot(s);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(f.files[0]);
+  });
+  let noteT;
+  document.addEventListener('input', e => {
+    const n = e.target.closest('textarea[data-note]');
+    if (n) { clearTimeout(noteT); noteT = setTimeout(() => LS.set('syn2-note-' + n.dataset.note, n.value), 400); return; }
+    if (e.target.id === 'q') { ui.q = e.target.value; clearTimeout(route.st); route.st = setTimeout(() => { route.focusQ = true; rerender(); }, 200); }
+  });
+  document.addEventListener('keydown', e => {
+    if (quizEl().hidden) return;
+    if (e.key === 'Escape') return closeQuiz();
+    const r = QS.run; if (!r || r.i >= r.list.length) return;
+    if (r.cur) { const k = Number(e.key); if (k >= 1 && k <= r.cur.opts.length && !r.answered) $$('.opt')[k - 1]?.click(); else if ((e.key === 'Enter' || e.key === ' ') && r.answered) { e.preventDefault(); $('[data-q="nextq"]')?.click(); } }
+    else if (e.key === ' ' || e.key === 'Enter') { const b = $('[data-q="reveal"]'); if (b) { e.preventDefault(); b.click(); } }
+    else if (e.key === '1') $('[data-q="no"]')?.click(); else if (e.key === '2') $('[data-q="yes"]')?.click();
+  });
+  window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
+
+  fetch('data.json').then(r => r.json()).then(d => { D = d; index(); route(); })
+    .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
+})();

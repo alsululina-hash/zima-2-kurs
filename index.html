@@ -1,49 +1,27 @@
-<!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111a32">
-  <meta name="description" content="Единая интерактивная платформа для подготовки к экзамену по анатомии и гистологии.">
-  <title>Синапс — анатомия + гистология</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="topbar">
-    <button class="brand" data-view="tracks" aria-label="На главную">
-      <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v28M20 14 9 8M20 19l11-8M20 25 8 31M20 28l12 5"/><circle cx="20" cy="6" r="3"/><circle cx="9" cy="8" r="3"/><circle cx="31" cy="11" r="3"/><circle cx="8" cy="31" r="3"/><circle cx="32" cy="33" r="3"/></svg></span>
-      <span><strong>СИНАПС</strong><small>анатомия × гистология</small></span>
-    </button>
-    <nav class="topnav" aria-label="Основная навигация">
-      <button class="nav-link active" data-view="tracks">Программа</button>
-      <button class="nav-link" data-view="questions">Банк вопросов</button>
-      <button class="nav-link" data-view="materials">Материалы</button>
-    </nav>
-    <div class="top-actions"><span class="saved-indicator"><i></i> прогресс сохранён</span><button class="avatar" aria-label="Личный кабинет">У</button></div>
-  </header>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Синапс 2 курс</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Подготовка к экзамену по анатомии и гистологии: темы по системам органов, вопросы, препараты, электронограммы, рисунки, практический перечень и тесты.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 
-  <div class="app-shell">
-    <aside class="sidebar">
-      <div class="side-label">ПОДГОТОВКА К ЭКЗАМЕНУ</div>
-      <button class="side-link selected" data-view="tracks"><span class="side-icon">▦</span>Параллельные темы <span class="side-count" id="trackCount">27</span></button>
-      <button class="side-link" data-view="questions"><span class="side-icon">☷</span>Экзаменационные вопросы</button>
-      <div class="side-label side-label-spaced">КАТАЛОГИ</div>
-      <button class="side-link" data-view="specimens"><span class="side-icon">◉</span>Гистологические препараты <span class="side-count" id="specimenCount">59</span></button>
-      <button class="side-link" data-view="electronograms"><span class="side-icon">⌁</span>Электронограммы <span class="side-count">100</span></button>
-      <button class="side-link" data-view="drawings"><span class="side-icon">✎</span>Обязательные рисунки <span class="side-count" id="drawingCount">35</span></button>
-      <button class="side-link" data-view="practical"><span class="side-icon">⌖</span>Практический перечень <span class="side-count" id="practicalCount">906</span></button>
-      <div class="sidebar-bottom">
-        <div class="progress-card"><div class="progress-top"><span>Мой прогресс</span><b id="progressPercent">0%</b></div><div class="progress-track"><i id="progressBar"></i></div><small id="progressLabel">Отметьте изученные темы</small></div>
-        <div class="course-badge"><span>ЗИМА · 2 КУРС</span><span>Кафедральная программа</span></div>
-      </div>
-    </aside>
-
-    <main id="main" class="main-content" tabindex="-1"></main>
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="brand" href="#topics" aria-label="Синапс, на главную">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v28M20 14 9 8M20 19l11-8M20 25 8 31M20 28l12 5"/><circle cx="20" cy="6" r="3"/><circle cx="9" cy="8" r="3"/><circle cx="31" cy="11" r="3"/><circle cx="8" cy="31" r="3"/><circle cx="32" cy="33" r="3"/></svg>
+      <span>Синапс<small>зима · 2 курс</small></span>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Разделы"></nav>
   </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js"></script>
-</body>
-</html>
+</header>
+
+<main id="app" class="app" tabindex="-1"></main>
+
+<div id="quiz" class="quiz" role="dialog" aria-modal="true" aria-label="Тест" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+
+</body></html>
