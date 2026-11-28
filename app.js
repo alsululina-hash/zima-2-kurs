@@ -17,7 +17,7 @@
     ['topics', 'Параллельные темы', ''], ['anatomy', 'Вопросы: анатомия', 't-a'], ['histology', 'Вопросы: гистология', 't-h'],
     ['specimens', 'Препараты', 't-h'], ['electrons', 'Электронограммы', 't-h'], ['drawings', 'Рисунки', 't-a'], ['practical', 'Практика', 't-a']
   ];
-  let D, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
+  let D, THEORY = {}, known = LS.get('syn2-known', {}), done = LS.get('syn2-done', {});
   const items = {};      // id -> item
   const unitOf = {};     // id -> unit
   const blockOf = {};    // unit id -> block
@@ -93,11 +93,12 @@
       ${opts.notes ? `<textarea data-note="${esc(key)}" placeholder="${esc(opts.ph || 'Здесь будет ваша теория и конспект')}" aria-label="${esc(label)}">${esc(note)}</textarea>` : ''}
     </div>`;
   }
+  const theoryBlock = (id, open) => THEORY[id] ? `<details class="theory" ${open ? 'open' : ''}><summary>Теория <small>по методичке LechTeam</small></summary><div class="th">${THEORY[id]}</div></details>` : '';
   const qCard = (q, o = {}) => {
     const p = parts(q.text), cls = q.kind === 'h' ? 'h' : 'a';
-    const label = q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`;
+    const label = (q.kind === 'h' ? `Тема ${q.n}` : `Вопрос ${q.n} · ${esc(q.sec.title)}`) + (THEORY[q.id] ? ' · <span class="badge">есть теория</span>' : '');
     return `<article class="card q ${cls}"><div class="meta"><span>${label}</span>${knowBtn(q.id)}</div>
-      <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}</article>`;
+      <h3 class="q-head">${esc(p.head)}</h3>${p.body}${o.link && unitOf[q.id] ? `<div class="sub" style="margin-top:8px">Тема: ${unitLink(q.id)}</div>` : ''}${theoryBlock(q.id, o.open)}</article>`;
   };
   const specCard = (s, o = {}) => `<article class="card"><div class="row2"><div class="num h">${s.n}</div><div style="min-width:0;flex:1"><div class="big">${esc(s.title)}</div>
       <div class="sub">Атлас, стр. ${esc(s.atlas)}</div>${o.link ? `<div class="sub">Тема: ${unitLink(s.id)}</div>` : ''}</div>${knowBtn(s.id)}</div>${slot('s' + s.n, 'Фото препарата')}</article>`;
@@ -142,8 +143,9 @@
       <div class="cols">
         <section class="col a"><div class="col-title">Анатомия</div>
           <div class="sec-title">Экзаменационные вопросы <small>${qs.length}</small></div>
-          ${qs.length ? qs.map(q => qCard(q)).join('') : none('По этой теме вопросов анатомии нет.')}
-          <div class="card"><div class="sec-title">Теория по анатомии</div>${slot('u-' + u.id + '-a', 'Ваш конспект и картинки', { notes: true })}</div>
+          ${qs.length ? qs.map(q => qCard(q, { open: true })).join('') : none('По этой теме вопросов анатомии нет.')}
+          ${THEORY['unit:' + u.id] ? `<div class="card"><details class="theory" open><summary>Дополнительно <small>по методичке LechTeam</small></summary><div class="th">${THEORY['unit:' + u.id]}</div></details></div>` : ''}
+          <div class="card"><div class="sec-title">Ваши заметки по анатомии</div>${slot('u-' + u.id + '-a', 'Конспект и картинки', { notes: true })}</div>
           <div class="sec-title">Обязательные рисунки <small>${u.draw.length}</small></div>
           ${u.draw.length ? u.draw.map(id => drawCard(items[id])).join('') : none('Для этой темы обязательных рисунков нет.')}
           <div class="sec-title">Практический перечень <small>${u.prac.length}</small></div>
@@ -152,7 +154,7 @@
         <section class="col h"><div class="col-title">Гистология</div>
           <div class="sec-title">Экзаменационные вопросы <small>${hs.length}</small></div>
           ${hs.length ? hs.map(q => qCard(q)).join('') : none('Отдельного вопроса по гистологии в этой теме нет.')}
-          <div class="card"><div class="sec-title">Теория по гистологии</div>${slot('u-' + u.id + '-h', 'Ваш конспект и картинки', { notes: true })}</div>
+          <div class="card"><div class="sec-title">Теория по гистологии</div>${slot('u-' + u.id + '-h', 'Конспект и картинки', { notes: true })}</div>
           <div class="sec-title">Гистологические препараты <small>${u.spec.length}</small></div>
           ${u.spec.length ? u.spec.map(id => specCard(items[id])).join('') : none('Препаратов по этой теме нет.')}
           <div class="sec-title">Электронограммы <small>${u.em.length}</small></div>
@@ -332,6 +334,9 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', e => {
+    const im = e.target.closest('.th img');
+    if (im) { const lb = $('#lb'); lb.innerHTML = `<img src="${im.src}" alt="">`; lb.hidden = false; return; }
+    if (e.target.closest('#lb')) { $('#lb').hidden = true; return; }
     const q = e.target.closest('[data-q]');
     if (q) {
       const a = q.dataset.q, v = q.dataset.v;
@@ -406,6 +411,6 @@
   });
   window.addEventListener('hashchange', () => { quizEl().hidden = true; document.body.style.overflow = ''; route(); });
 
-  fetch('data.json').then(r => r.json()).then(d => { D = d; index(); route(); })
+  Promise.all([fetch('data.json').then(r => r.json()), fetch('theory.json').then(r => r.json()).catch(() => ({}))]).then(([d, t]) => { D = d; THEORY = t; index(); route(); })
     .catch(() => { $('#app').innerHTML = '<div class="card">Не удалось загрузить данные. Обновите страницу.</div>'; });
 })();
